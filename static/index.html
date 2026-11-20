@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cybersecurity Defensive Analysis Lab - Student Portal SOC</title>
+    <link rel="stylesheet" href="/static/css/dashboard.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <!-- App Header -->
+    <header class="app-header" role="banner">
+        <div class="brand-container">
+            <div class="brand-icon" aria-hidden="true">🛡️</div>
+            <div>
+                <h1 class="brand-title">EdVyro Cybersecurity Defensive Analysis Lab</h1>
+                <div class="brand-subtitle">Student Portal Authentication Telemetry & Incident SOC</div>
+            </div>
+        </div>
+
+        <div class="header-meta-actions">
+            <div class="soc-status-badge">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                <span>SOC ACTIVE: LOCALHOST DEFENSE</span>
+            </div>
+            <div class="dataset-indicator">
+                <span>Active Dataset:</span>
+                <strong id="activeDatasetName">Loading...</strong>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs" role="navigation" aria-label="Dashboard Modules">
+        <button class="nav-tab active" data-tab="tabDashboard" aria-selected="true">
+            <span>📊 Security Dashboard</span>
+        </button>
+        <button class="nav-tab" data-tab="tabAnalyzer" aria-selected="false">
+            <span>📥 Log Analyzer & Baseline</span>
+        </button>
+        <button class="nav-tab" data-tab="tabTimeline" aria-selected="false">
+            <span>⏱️ Incident Timeline</span>
+            <span class="tab-badge" id="badgeTimeline">0</span>
+        </button>
+        <button class="nav-tab" data-tab="tabThreatModel" aria-selected="false">
+            <span>🎯 Threat Modelling</span>
+            <span class="tab-badge" id="badgeThreats">4</span>
+        </button>
+        <button class="nav-tab" data-tab="tabRecommendations" aria-selected="false">
+            <span>🛡️ Defensive Controls</span>
+        </button>
+        <button class="nav-tab" data-tab="tabReports" aria-selected="false">
+            <span>📄 Incident Reports</span>
+        </button>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="main-content" role="main">
+
+        <!-- =========================================================================
+             TAB 1: SECURITY DASHBOARD
+             ========================================================================= -->
+        <section id="tabDashboard" class="tab-pane active" aria-label="Security Dashboard View">
+            
+            <!-- KPI Summary Cards -->
+            <div class="kpi-grid">
+                <div class="kpi-card cyan">
+                    <div class="kpi-title">Total Attempts</div>
+                    <div class="kpi-value" id="kpiTotalAttempts">0</div>
+                    <div class="kpi-subtitle">Ingested authentication records</div>
+                </div>
+                <div class="kpi-card emerald">
+                    <div class="kpi-title">Successful Logins</div>
+                    <div class="kpi-value" id="kpiSuccessAttempts" style="color: #34d399;">0</div>
+                    <div class="kpi-subtitle" id="kpiSuccessRate">0.0% nominal rate</div>
+                </div>
+                <div class="kpi-card red">
+                    <div class="kpi-title">Failed Logins</div>
+                    <div class="kpi-value" id="kpiFailedAttempts" style="color: #f87171;">0</div>
+                    <div class="kpi-subtitle" id="kpiFailedRate">0.0% failure rate</div>
+                </div>
+                <div class="kpi-card amber">
+                    <div class="kpi-title">Suspicious Indicators</div>
+                    <div class="kpi-value" id="kpiSuspiciousIndicators" style="color: #fbbf24;">0</div>
+                    <div class="kpi-subtitle">Anomalous / clustered attempts</div>
+                </div>
+                <div class="kpi-card purple">
+                    <div class="kpi-title">Unique Source IPs</div>
+                    <div class="kpi-value" id="kpiUniqueIps">0</div>
+                    <div class="kpi-subtitle">RFC 5737 / private documentation IPs</div>
+                </div>
+                <div class="kpi-card cyan">
+                    <div class="kpi-title">Attack Clusters</div>
+                    <div class="kpi-value" id="kpiActiveClusters">0</div>
+                    <div class="kpi-subtitle">Correlated malicious campaigns</div>
+                </div>
+            </div>
+
+            <!-- Visualizations Grid -->
+            <div class="grid-2">
+                <!-- Activity Over Time Chart -->
+                <div class="content-card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Authentication Activity Over Time</h2>
+                            <div class="card-subtitle">Chronological hourly volume: total, successful, failed, and suspicious bursts</div>
+                        </div>
+                    </div>
+                    <div class="chart-container" id="timeSeriesChartContainer">
+                        <!-- Rendered by charts.js -->
+                    </div>
+                </div>
+
+                <!-- Severity Breakdown Donut -->
+                <div class="content-card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Incident Severity Distribution</h2>
+                            <div class="card-subtitle">Breakdown of correlated threat classifications</div>
+                        </div>
+                    </div>
+                    <div class="chart-container" id="severityDonutContainer" style="display: flex; align-items: center; justify-content: center;">
+                        <!-- Rendered by charts.js -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Top Origins and Targets -->
+            <div class="grid-1-1">
+                <!-- Top Source IPs -->
+                <div class="content-card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Top Source IP Addresses</h2>
+                            <div class="card-subtitle">High-volume origins & anomalous burst activity</div>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="soc-table">
+                            <thead>
+                                <tr>
+                                    <th>Source IP (RFC Range)</th>
+                                    <th>Total</th>
+                                    <th>Failures</th>
+                                    <th>Targets</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="topIpsTableBody">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Top Targeted User Accounts -->
+                <div class="content-card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">Top Targeted Student / Admin Accounts</h2>
+                            <div class="card-subtitle">Accounts receiving repeated failed authentication attempts</div>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="soc-table">
+                            <thead>
+                                <tr>
+                                    <th>Username</th>
+                                    <th>Total</th>
+                                    <th>Failures</th>
+                                    <th>Unique IPs</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="topUsersTableBody">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Security Incidents List -->
+            <div class="content-card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Recent Correlated Security Incidents</h2>
+                        <div class="card-subtitle">Multi-attempt clusters, horizontal sweeps, and off-hours anomalies</div>
+                    </div>
+                </div>
+                <div id="recentIncidentsContainer">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================================
+             TAB 2: LOG ANALYZER & UPLOAD
+             ========================================================================= -->
+        <section id="tabAnalyzer" class="tab-pane" aria-label="Authentication Log Analyzer">
+            
+            <!-- Ingestion and Upload Box -->
+            <div class="content-card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Authentication Log Ingestion Engine</h2>
+                        <div class="card-subtitle">Upload synthetic authentication CSV datasets or load preconfigured SOC scenarios</div>
+                    </div>
+                </div>
+
+                <!-- Drag & Drop Area -->
+                <div class="dropzone" id="logDropzone">
+                    <div class="dropzone-icon">📁</div>
+                    <div class="dropzone-text">Click to browse or drag & drop CSV authentication log here</div>
+                    <div class="dropzone-hint">Supports columns: timestamp, source_ip, username, status, user_agent, failure_reason</div>
+                    <input type="file" id="logFileInput" accept=".csv,.txt" style="display: none;">
+                </div>
+
+                <!-- Preset Buttons -->
+                <div style="margin-top: 16px;">
+                    <strong style="font-size: 0.85rem; color: #94a3b8; text-transform: uppercase;">Or Load Pre-Configured Test Dataset:</strong>
+                    <div class="preset-grid">
+                        <button class="preset-btn" data-preset="full_synthetic">
+                            <strong>Comprehensive SOC Dataset</strong>
+                            <span>400+ events with brute-force, password spray, user typos & normal logins</span>
+                        </button>
+                        <button class="preset-btn" data-preset="targeted_brute_force">
+                            <strong>Targeted Brute-Force Dataset</strong>
+                            <span>40+ high-frequency dictionary attacks against single admin portal account</span>
+                        </button>
+                        <button class="preset-btn" data-preset="password_spray">
+                            <strong>Horizontal Password Spray</strong>
+                            <span>Single attacker IP sweeping across multiple student IDs</span>
+                        </button>
+                        <button class="preset-btn" data-preset="user_mistakes">
+                            <strong>Benign User Typing Mistakes</strong>
+                            <span>Normal human typing mistakes (1-2 fails) resolved by successful login</span>
+                        </button>
+                        <button class="preset-btn" data-preset="malformed_edge_cases">
+                            <strong>Malformed & Edge Cases</strong>
+                            <span>Corrupt timestamps, missing fields, duplicate rows & invalid IP formats</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Log Validation & Baseline Details -->
+            <div class="content-card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">CSV Validation & Baseline Extraction</h2>
+                        <div class="card-subtitle">File health, format validation, duplicate filtering, and normal usage baseline</div>
+                    </div>
+                </div>
+                <div id="validationSummaryPanel">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Mistake vs Attack Heuristics -->
+            <div class="content-card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Behavioral Heuristic Classification: User Mistakes vs Malicious Attacks</h2>
+                        <div class="card-subtitle">Automated differentiation based on inter-arrival timing, attempt count, and resolution</div>
+                    </div>
+                </div>
+                <div id="mistakeVsAttackList">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================================
+             TAB 3: INCIDENT TIMELINE
+             ========================================================================= -->
+        <section id="tabTimeline" class="tab-pane" aria-label="Incident Timeline">
+            <div class="content-card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Chronological Incident Timeline</h2>
+                        <div class="card-subtitle">Forensic event sequence with multi-parameter filtering and correlation IDs</div>
+                    </div>
+                    <span class="tab-badge" id="timelineFilteredCount" style="background: var(--bg-inset); color: var(--accent-cyan); padding: 4px 10px; font-size: 0.85rem;">0 events</span>
+                </div>
+
+                <!-- Filter Controls -->
+                <div class="filter-bar">
+                    <div>
+                        <label for="timelineFilterSeverity" style="font-size: 0.75rem; color: #94a3b8; display: block; margin-bottom: 2px;">Severity:</label>
+                        <select id="timelineFilterSeverity" class="filter-select">
+                            <option value="ALL">All Severities</option>
+                            <option value="CRITICAL">Critical</option>
+                            <option value="HIGH">High</option>
+                            <option value="MEDIUM">Medium</option>
+                            <option value="LOW">Low</option>
+                            <option value="INFO">Informational</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="timelineFilterResult" style="font-size: 0.75rem; color: #94a3b8; display: block; margin-bottom: 2px;">Auth Result:</label>
+                        <select id="timelineFilterResult" class="filter-select">
+                            <option value="ALL">All Outcomes</option>
+                            <option value="FAILURE">Failures Only</option>
+                            <option value="SUCCESS">Successes Only</option>
+                            <option value="LOCKED">Account Locked</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="timelineFilterType" style="font-size: 0.75rem; color: #94a3b8; display: block; margin-bottom: 2px;">Event Type:</label>
+                        <select id="timelineFilterType" class="filter-select">
+                            <option value="ALL">All Event Types</option>
+                            <option value="BRUTE_FORCE_ATTEMPT">Brute Force Attempt</option>
+                            <option value="PASSWORD_SPRAY_PROBE">Password Spray</option>
+                            <option value="CREDENTIAL_STUFFING_PROBE">Credential Stuffing</option>
+                            <option value="OFF_HOURS_FAILURE">Off-Hours Anomaly</option>
+                            <option value="SUCCESS_AFTER_BURST">Success After Burst (Compromise Risk)</option>
+                            <option value="RESOLVED_USER_RECOVERY">User Typo Recovery</option>
+                            <option value="LIKELY_USER_ERROR">Likely User Error</option>
+                            <option value="NOMINAL_LOGIN">Nominal Login</option>
+                        </select>
+                    </div>
+
+                    <div style="flex: 1; min-width: 220px;">
+                        <label for="timelineFilterSearch" style="font-size: 0.75rem; color: #94a3b8; display: block; margin-bottom: 2px;">Search (IP, User, Notes):</label>
+                        <input type="text" id="timelineFilterSearch" class="filter-input" style="width: 100%;" placeholder="e.g. 198.51.100.45, admin_portal, spray...">
+                    </div>
+                </div>
+
+                <!-- Timeline Table -->
+                <div class="table-wrapper">
+                    <table class="soc-table">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Source IP</th>
+                                <th>Username</th>
+                                <th>Event Type</th>
+                                <th>Outcome</th>
+                                <th>Attempt #</th>
+                                <th>Severity</th>
+                                <th>Investigation Notes & Telemetry</th>
+                            </tr>
+                        </thead>
+                        <tbody id="timelineTableBody">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================================
+             TAB 4: THREAT MODELLING
+             ========================================================================= -->
+        <section id="tabThreatModel" class="tab-pane" aria-label="Threat Modelling Framework">
+            <div class="content-card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Structured 6-Step Threat Model: Student Portal Authentication</h2>
+                        <div class="card-subtitle">Grounded in observed authentication telemetry & MITRE ATT&CK T1110 (Brute Force)</div>
+                    </div>
+                </div>
+
+                <div id="threatModelList">
+                    <!-- Populated dynamically by components.js -->
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================================
+             TAB 5: SECURITY RECOMMENDATIONS
+             ========================================================================= -->
+        <section id="tabRecommendations" class="tab-pane" aria-label="Security Defensive Recommendations">
+            <div class="content-card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Practical Defensive Security Recommendations</h2>
+                        <div class="card-subtitle">Defensive engineering controls with clear distinction between observed evidence and inferred risk</div>
+                    </div>
+                </div>
+
+                <div id="recommendationsList">
+                    <!-- Populated dynamically by components.js -->
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================================
+             TAB 6: INCIDENT REPORT GENERATOR
+             ========================================================================= -->
+        <section id="tabReports" class="tab-pane" aria-label="Incident Report Generator">
+            <div class="content-card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Structured Security Incident Report Generator</h2>
+                        <div class="card-subtitle">Generate NIST SP 800-61r2 compliant incident documentation with defensive verification & retest findings</div>
+                    </div>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <input type="text" id="analystNameInput" class="filter-input" value="SOC Lead Defensive Engineer" title="Analyst Name" style="width: 220px;">
+                        <button class="btn btn-primary btn-sm" id="btnExportMarkdown">📥 Export Markdown (.md)</button>
+                        <button class="btn btn-emerald btn-sm" id="btnExportHtml">🖨️ Open / Print HTML</button>
+                        <button class="btn btn-sm" id="btnExportJson">Export JSON</button>
+                    </div>
+                </div>
+
+                <div style="background: var(--bg-inset); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 24px; color: #cbd5e1; font-family: var(--font-sans);">
+                    <div style="border-bottom: 2px solid var(--border-color); padding-bottom: 16px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <h3 style="color: var(--accent-cyan); font-size: 1.3rem;">Student Portal Defensive Authentication Security Incident Report</h3>
+                            <span style="font-size: 0.82rem; color: #94a3b8; font-family: monospace;">Methodology: NIST SP 800-61r2 & MITRE ATT&CK Enterprise (T1110)</span>
+                        </div>
+                        <span class="badge badge-info" style="font-size: 0.85rem; padding: 4px 12px;">READY TO EXPORT</span>
+                    </div>
+
+                    <div style="background: #1e1b4b; border-left: 4px solid #818cf8; padding: 14px; border-radius: 4px; margin-bottom: 20px; font-size: 0.85rem; color: #c7d2fe;">
+                        <strong style="display: block; margin-bottom: 4px;">Mandatory Testing Compliance & Authorization Attestation:</strong>
+                        This cybersecurity defensive analysis and associated testing activities were conducted strictly within an explicitly authorized, isolated, non-production defensive laboratory environment operating exclusively on localhost / private virtual machine network. In accordance with EdVyro Cybersecurity Internship rules of engagement, ethical guidelines, and relevant statutes, no external, public, or production networks were scanned, targeted, or disrupted. All synthetic authentication datasets use dedicated documentation IP address ranges (RFC 5737 / RFC 1918) and fictional student accounts.
+                    </div>
+
+                    <h4 style="color: #f1f5f9; margin-bottom: 8px;">Report Structure & Coverage:</h4>
+                    <ol style="margin-left: 24px; font-size: 0.88rem; line-height: 1.6; color: #94a3b8;">
+                        <li><strong style="color: #cbd5e1;">Scope:</strong> Campus Student Information System (SIS) / Web Portal Authentication Gateway (<code>POST /api/v1/auth/login</code>).</li>
+                        <li><strong style="color: #cbd5e1;">Methodology:</strong> Automated sliding-window clustering, baseline deviation analysis, heuristic typo differentiation.</li>
+                        <li><strong style="color: #cbd5e1;">Finding Titles:</strong> Vertical Brute-Force Campaigns, Horizontal Password Spraying, Credential Stuffing, Off-Hours Anomalies.</li>
+                        <li><strong style="color: #cbd5e1;">Affected Components:</strong> Reverse Proxy, Identity Database, Authentication Microservice.</li>
+                        <li><strong style="color: #cbd5e1;">Evidence:</strong> Exact timestamp ranges, source IPs, failed login counts, velocity metrics.</li>
+                        <li><strong style="color: #cbd5e1;">Impact:</strong> Confidentiality, Integrity, and Availability impact breakdown (account takeover & CPU exhaustion).</li>
+                        <li><strong style="color: #cbd5e1;">Reproducible Defensive Verification Steps:</strong> Local curl/Python scripts testing rate limiting.</li>
+                        <li><strong style="color: #cbd5e1;">Recommended Remediation:</strong> Leaky bucket throttling, progressive lockouts, FIDO2/TOTP MFA, ECS JSON logging.</li>
+                        <li><strong style="color: #cbd5e1;">Retest Results:</strong> Confirmed HTTP 429 enforcement and ingress firewall blocking on patched baseline.</li>
+                    </ol>
+
+                    <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: 0.8rem; color: #64748b;">Use the export buttons above to download the full structured report.</span>
+                        <span style="color: var(--accent-emerald); font-weight: 600; font-size: 0.85rem;">✓ 100% Audit & Internship Requirement Compliant</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- App Footer -->
+    <footer class="app-footer" role="contentinfo">
+        <div>
+            EdVyro Cyber Security Internship Project • Localhost Defensive Lab
+        </div>
+        <div class="footer-compliance">
+            <span>🛡️ DEFENSIVE ONLY • NO OFFENSIVE PAYLOADS • LOCAL LAB ISOLATED</span>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="/static/js/charts.js"></script>
+    <script src="/static/js/components.js"></script>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

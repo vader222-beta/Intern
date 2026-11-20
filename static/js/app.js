@@ -1,0 +1,407 @@
+/**
+ * Cybersecurity Defensive Analysis Lab - Application Controller
+ */
+
+let appState = {
+    currentAnalysis: null,
+    timelineFilters: {
+        severity: "ALL",
+        authResult: "ALL",
+        eventType: "ALL",
+        search: ""
+    }
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+    initNavigation();
+    initUploadHandlers();
+    initTimelineFilters();
+    initReportExportHandlers();
+    initPresetButtons();
+    loadCurrentOrDefaultAnalysis();
+});
+
+// Navigation Tab Switching
+function initNavigation() {
+    const tabs = document.querySelectorAll(".nav-tab");
+    tabs.forEach(tab => {
+        tab.addEventListener("click", () => {
+            tabs.forEach(t => t.classList.remove("active"));
+            tab.classList.add("active");
+
+            const targetPaneId = tab.getAttribute("data-tab");
+            document.querySelectorAll(".tab-pane").forEach(pane => {
+                pane.classList.remove("active");
+            });
+
+            const targetPane = document.getElementById(targetPaneId);
+            if (targetPane) {
+                targetPane.classList.add("active");
+            }
+        });
+    });
+}
+
+// Preset Buttons Loader
+function initPresetButtons() {
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+            const presetId = btn.getAttribute("data-preset");
+            if (!presetId) return;
+            await loadPreset(presetId);
+        });
+    });
+}
+
+async function loadPreset(presetId) {
+    try {
+        SOCComponents.showToast(`Loading dataset preset '${presetId}'...`, "info");
+        const res = await fetch(`/api/logs/load-preset/${presetId}`, { method: "POST" });
+        if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.error || "Failed to load preset");
+        }
+        const data = await res.json();
+        appState.currentAnalysis = data;
+        renderAllDashboardData(data);
+        SOCComponents.showToast(`Dataset loaded successfully: ${data.dataset_name}`, "success");
+    } catch (err) {
+        SOCComponents.showToast(`Error: ${err.message}`, "error");
+    }
+}
+
+// Drag & Drop and File Input Uploads
+function initUploadHandlers() {
+    const dropzone = document.getElementById("logDropzone");
+    const fileInput = document.getElementById("logFileInput");
+
+    if (dropzone && fileInput) {
+        dropzone.addEventListener("click", () => fileInput.click());
+
+        dropzone.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            dropzone.classList.add("dragover");
+        });
+
+        dropzone.addEventListener("dragleave", () => {
+            dropzone.classList.remove("dragover");
+        });
+
+        dropzone.addEventListener("drop", (e) => {
+            e.preventDefault();
+            dropzone.classList.remove("dragover");
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                handleFileUpload(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener("change", () => {
+            if (fileInput.files && fileInput.files[0]) {
+                handleFileUpload(fileInput.files[0]);
+            }
+        });
+    }
+}
+
+async function handleFileUpload(file) {
+    if (!file.name.endsWith(".csv") && !file.name.endsWith(".txt")) {
+        SOCComponents.showToast("Please upload a valid .csv or .txt authentication log.", "error");
+        return;
+    }
+
+    SOCComponents.showToast(`Ingesting and validating ${file.name}...`, "info");
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+        const res = await fetch("/api/logs/upload", {
+            method: "POST",
+            body: formData
+        });
+
+        if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.error || err.detail || "Upload failed");
+        }
+
+        const data = await res.json();
+        appState.currentAnalysis = data;
+        renderAllDashboardData(data);
+        SOCComponents.showToast(`Log analysis complete for ${file.name}!`, "success");
+    } catch (err) {
+        SOCComponents.showToast(`Upload failed: ${err.message}`, "error");
+    }
+}
+
+// Initial Data Load
+async function loadCurrentOrDefaultAnalysis() {
+    try {
+        const res = await fetch("/api/logs/current");
+        if (res.ok) {
+            const data = await res.json();
+            appState.currentAnalysis = data;
+            renderAllDashboardData(data);
+        } else {
+            // Load full synthetic preset as default
+            await loadPreset("full_synthetic");
+        }
+    } catch (err) {
+        console.warn("Could not load current analysis, loading preset full_synthetic", err);
+        await loadPreset("full_synthetic");
+    }
+}
+
+// Render All Modules
+function renderAllDashboardData(data) {
+    if (!data) return;
+
+    // Active Dataset Indicator
+    const dsName = document.getElementById("activeDatasetName");
+    if (dsName) dsName.innerText = data.dataset_name;
+
+    // 1. KPI Cards
+    const b = data.baseline;
+    setKpi("kpiTotalAttempts", b.total_attempts.toLocaleString());
+    setKpi("kpiSuccessAttempts", b.successful_attempts.toLocaleString());
+    setKpi("kpiSuccessRate", `${((b.successful_attempts / Math.max(b.total_attempts, 1)) * 100).toFixed(1)}%`);
+    setKpi("kpiFailedAttempts", b.failed_attempts.toLocaleString());
+    setKpi("kpiFailedRate", `${b.failure_rate_percent.toFixed(1)}% failure rate`);
+    setKpi("kpiUniqueIps", b.unique_source_ips.toLocaleString());
+    setKpi("kpiSuspiciousIndicators", b.suspicious_indicator_count.toLocaleString());
+    setKpi("kpiActiveClusters", data.attack_clusters.length.toLocaleString());
+
+    // 2. Charts
+    SOCCharts.renderTimeSeries("timeSeriesChartContainer", data.time_series);
+    SOCCharts.renderSeverityDonut("severityDonutContainer", data.severity_breakdown);
+
+    // 3. Top IPs and Users Tables
+    renderTopIpsTable(data.top_source_ips);
+    renderTopUsersTable(data.top_targeted_users);
+
+    // 4. Recent Incidents List in Dashboard
+    renderRecentIncidents(data.attack_clusters);
+
+    // 5. Validation Panel in Log Analyzer
+    renderValidationPanel(data.validation, b);
+
+    // 6. Mistake vs Attack Heuristics
+    SOCComponents.renderMistakeVsAttackCards(data.mistake_evaluations);
+
+    // 7. Timeline
+    SOCComponents.renderTimelineTable(data.timeline, appState.timelineFilters);
+
+    // 8. Threat Model
+    SOCComponents.renderThreatModelCards(data.threat_models);
+
+    // 9. Recommendations
+    SOCComponents.renderRecommendations(data.recommendations);
+
+    // 10. Update Tab Badges
+    const badgeClusters = document.getElementById("badgeClusters");
+    if (badgeClusters) badgeClusters.innerText = data.attack_clusters.length;
+    const badgeTimeline = document.getElementById("badgeTimeline");
+    if (badgeTimeline) badgeTimeline.innerText = data.timeline.length;
+    const badgeThreats = document.getElementById("badgeThreats");
+    if (badgeThreats) badgeThreats.innerText = data.threat_models.length;
+}
+
+function setKpi(elementId, value) {
+    const el = document.getElementById(elementId);
+    if (el) el.innerText = value;
+}
+
+function renderTopIpsTable(topIps) {
+    const tbody = document.getElementById("topIpsTableBody");
+    if (!tbody) return;
+
+    if (!topIps || topIps.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No IP telemetry available.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = topIps.slice(0, 8).map(item => `
+        <tr>
+            <td><code>${item.ip}</code></td>
+            <td style="font-family: monospace;">${item.total}</td>
+            <td style="color: #f87171; font-family: monospace; font-weight: 700;">${item.failures}</td>
+            <td style="font-family: monospace;">${item.unique_targets}</td>
+            <td>
+                ${item.is_anomalous ? '<span class="badge badge-critical">ANOMALOUS</span>' : '<span class="badge badge-info">NOMINAL</span>'}
+            </td>
+        </tr>
+    `).join("");
+}
+
+function renderTopUsersTable(topUsers) {
+    const tbody = document.getElementById("topUsersTableBody");
+    if (!tbody) return;
+
+    if (!topUsers || topUsers.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">No user telemetry available.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = topUsers.slice(0, 8).map(item => `
+        <tr>
+            <td><strong style="color: #f1f5f9;">${item.username}</strong></td>
+            <td style="font-family: monospace;">${item.total}</td>
+            <td style="color: #f87171; font-family: monospace; font-weight: 700;">${item.failures}</td>
+            <td style="font-family: monospace;">${item.unique_ips}</td>
+            <td>
+                ${item.is_targeted ? '<span class="badge badge-high">TARGETED</span>' : '<span class="badge badge-info">NOMINAL</span>'}
+            </td>
+        </tr>
+    `).join("");
+}
+
+function renderRecentIncidents(clusters) {
+    const container = document.getElementById("recentIncidentsContainer");
+    if (!container) return;
+
+    if (!clusters || clusters.length === 0) {
+        container.innerHTML = `
+            <div style="text-align: center; padding: 24px; color: var(--accent-emerald);">
+                ✓ No active attack clusters or suspicious anomalies detected.
+            </div>`;
+        return;
+    }
+
+    container.innerHTML = clusters.map(c => {
+        const sevClass = c.severity.toLowerCase();
+        const badgeClass = `badge-${sevClass}`;
+        return `
+            <div class="incident-card ${sevClass}">
+                <div class="incident-header">
+                    <div>
+                        <span class="incident-title">${c.id}: ${c.description}</span>
+                        <div style="font-size: 0.78rem; color: #94a3b8; font-family: monospace; margin-top: 2px;">
+                            Origin IP: <strong style="color: var(--accent-cyan);">${c.source_ip}</strong> | Window: ${c.start_time} to ${c.end_time}
+                        </div>
+                    </div>
+                    <span class="badge ${badgeClass}">${c.severity}</span>
+                </div>
+                <div style="display: flex; gap: 16px; margin: 8px 0; font-size: 0.82rem; font-family: monospace;">
+                    <span>Attempts: <strong>${c.attempt_count}</strong></span>
+                    <span>Failures: <strong style="color: #f87171;">${c.failure_count}</strong></span>
+                    <span>Velocity: <strong style="color: #fbbf24;">${c.velocity_attempts_per_minute} req/min</strong></span>
+                    <span>Targets: <strong>${c.target_users.slice(0, 3).join(", ")}${c.target_users.length > 3 ? ` (+${c.target_users.length - 3})` : ''}</strong></span>
+                </div>
+                <div style="font-size: 0.78rem; color: #cbd5e1; background: #090e1a; padding: 6px 10px; border-radius: 4px;">
+                    ${c.indicators.join(" • ")}
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+function renderValidationPanel(validation, baseline) {
+    const vPanel = document.getElementById("validationSummaryPanel");
+    if (!vPanel) return;
+
+    const hasErrors = validation.malformed_rows > 0 || validation.duplicate_rows > 0 || validation.validation_errors.length > 0;
+    const errList = validation.validation_errors.slice(0, 8);
+
+    vPanel.innerHTML = `
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px;">
+            <div style="background: var(--bg-inset); border: 1px solid var(--border-color); padding: 10px; border-radius: 4px; text-align: center;">
+                <div style="font-size: 1.4rem; font-family: monospace; font-weight: 700; color: #38bdf8;">${validation.total_raw_rows}</div>
+                <div style="font-size: 0.72rem; color: #94a3b8; text-transform: uppercase;">Total Raw Lines</div>
+            </div>
+            <div style="background: var(--bg-inset); border: 1px solid var(--border-color); padding: 10px; border-radius: 4px; text-align: center;">
+                <div style="font-size: 1.4rem; font-family: monospace; font-weight: 700; color: #34d399;">${validation.valid_rows}</div>
+                <div style="font-size: 0.72rem; color: #94a3b8; text-transform: uppercase;">Valid Records</div>
+            </div>
+            <div style="background: var(--bg-inset); border: 1px solid var(--border-color); padding: 10px; border-radius: 4px; text-align: center;">
+                <div style="font-size: 1.4rem; font-family: monospace; font-weight: 700; color: ${validation.malformed_rows > 0 ? '#f87171' : '#94a3b8'};">${validation.malformed_rows}</div>
+                <div style="font-size: 0.72rem; color: #94a3b8; text-transform: uppercase;">Malformed Rows</div>
+            </div>
+            <div style="background: var(--bg-inset); border: 1px solid var(--border-color); padding: 10px; border-radius: 4px; text-align: center;">
+                <div style="font-size: 1.4rem; font-family: monospace; font-weight: 700; color: ${validation.duplicate_rows > 0 ? '#fbbf24' : '#94a3b8'};">${validation.duplicate_rows}</div>
+                <div style="font-size: 0.72rem; color: #94a3b8; text-transform: uppercase;">Duplicate Rows</div>
+            </div>
+            <div style="background: var(--bg-inset); border: 1px solid var(--border-color); padding: 10px; border-radius: 4px; text-align: center;">
+                <div style="font-size: 1.4rem; font-family: monospace; font-weight: 700; color: #a78bfa;">${baseline.normal_user_baseline_failure_rate.toFixed(1)}%</div>
+                <div style="font-size: 0.72rem; color: #94a3b8; text-transform: uppercase;">Normal User Baseline</div>
+            </div>
+        </div>
+
+        ${hasErrors ? `
+            <div style="background: #18182b; border: 1px solid #312e81; border-radius: 4px; padding: 12px; margin-top: 10px;">
+                <strong style="color: #c7d2fe; font-size: 0.85rem; display: block; margin-bottom: 6px;">
+                    Parser Data Quality & Sanitation Notice (${validation.validation_errors.length} finding(s)):
+                </strong>
+                <ul style="font-size: 0.8rem; color: #e0e7ff; margin-left: 20px; line-height: 1.4;">
+                    ${errList.map(e => `<li>Line ${e.line_number}: [${e.error_type}] ${e.message} ${e.raw_content ? `<code style="color:#a5f3fc; font-size:0.75rem;">${e.raw_content}</code>` : ''}</li>`).join("")}
+                    ${validation.validation_errors.length > 8 ? `<li>...and ${validation.validation_errors.length - 8} more malformed rows safely sanitized.</li>` : ''}
+                </ul>
+            </div>
+        ` : '<div style="color: #34d399; font-size: 0.82rem;">✓ Zero CSV parsing anomalies detected. Clean dataset.</div>'}
+    `;
+}
+
+// Timeline Filters & Search
+function initTimelineFilters() {
+    const filterSev = document.getElementById("timelineFilterSeverity");
+    const filterRes = document.getElementById("timelineFilterResult");
+    const filterType = document.getElementById("timelineFilterType");
+    const filterSearch = document.getElementById("timelineFilterSearch");
+
+    const apply = () => {
+        appState.timelineFilters.severity = filterSev ? filterSev.value : "ALL";
+        appState.timelineFilters.authResult = filterRes ? filterRes.value : "ALL";
+        appState.timelineFilters.eventType = filterType ? filterType.value : "ALL";
+        appState.timelineFilters.search = filterSearch ? filterSearch.value.trim() : "";
+        if (appState.currentAnalysis) {
+            SOCComponents.renderTimelineTable(appState.currentAnalysis.timeline, appState.timelineFilters);
+        }
+    };
+
+    if (filterSev) filterSev.addEventListener("change", apply);
+    if (filterRes) filterRes.addEventListener("change", apply);
+    if (filterType) filterType.addEventListener("change", apply);
+    if (filterSearch) filterSearch.addEventListener("input", apply);
+}
+
+// Incident Report Actions
+function initReportExportHandlers() {
+    const btnMd = document.getElementById("btnExportMarkdown");
+    const btnHtml = document.getElementById("btnExportHtml");
+    const btnJson = document.getElementById("btnExportJson");
+    const analystInput = document.getElementById("analystNameInput");
+
+    const getAnalyst = () => (analystInput && analystInput.value.trim()) || "SOC Lead Analyst";
+
+    if (btnMd) {
+        btnMd.addEventListener("click", () => {
+            window.location.href = `/api/reports/export/markdown?analyst_name=${encodeURIComponent(getAnalyst())}`;
+            SOCComponents.showToast("Downloading Incident Report Markdown...", "info");
+        });
+    }
+
+    if (btnHtml) {
+        btnHtml.addEventListener("click", () => {
+            window.open(`/api/reports/export/html?analyst_name=${encodeURIComponent(getAnalyst())}`, "_blank");
+            SOCComponents.showToast("Opening Printable SOC Incident Report...", "info");
+        });
+    }
+
+    if (btnJson) {
+        btnJson.addEventListener("click", async () => {
+            try {
+                const res = await fetch(`/api/reports/generate?analyst_name=${encodeURIComponent(getAnalyst())}`);
+                const data = await res.json();
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `Incident_Report_${data.report_id}.json`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                SOCComponents.showToast("Downloaded Incident Report JSON", "success");
+            } catch (err) {
+                SOCComponents.showToast("Failed to export JSON report", "error");
+            }
+        });
+    }
+}

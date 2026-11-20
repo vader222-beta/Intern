@@ -1,0 +1,20 @@
+timestamp,source_ip,username,status,user_agent,failure_reason
+2026-11-20 09:00:12,10.10.4.39,alex.turner,FAILURE,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",Typo in password
+2026-11-20 09:00:39,10.10.4.39,alex.turner,SUCCESS,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+2026-11-20 09:00:53,192.0.2.10,emily.watson,FAILURE,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",Typo in password
+2026-11-20 09:01:09,192.0.2.10,emily.watson,SUCCESS,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+2026-11-20 09:01:27,10.10.4.13,marcus.chen,FAILURE,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",Typo in password
+2026-11-20 09:01:45,10.10.4.13,marcus.chen,FAILURE,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",Typo in password
+2026-11-20 09:02:08,10.10.4.13,marcus.chen,SUCCESS,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+2026-11-20 09:02:26,192.0.2.17,sophia.rodriguez,FAILURE,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",Typo in password
+2026-11-20 09:02:54,192.0.2.17,sophia.rodriguez,SUCCESS,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+2026-11-20 09:03:05,10.10.4.23,liam.smith,FAILURE,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",Typo in password
+2026-11-20 09:03:34,10.10.4.23,liam.smith,SUCCESS,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+2026-11-20 09:03:54,10.10.4.27,olivia.taylor,FAILURE,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",Typo in password
+2026-11-20 09:04:13,10.10.4.27,olivia.taylor,FAILURE,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",Typo in password
+2026-11-20 09:04:31,10.10.4.27,olivia.taylor,SUCCESS,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+2026-11-20 09:04:41,192.0.2.54,noah.johnson,FAILURE,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",Typo in password
+2026-11-20 09:04:53,192.0.2.54,noah.johnson,FAILURE,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",Typo in password
+2026-11-20 09:05:08,192.0.2.54,noah.johnson,SUCCESS,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+2026-11-20 09:05:20,10.10.4.24,emma.brown,FAILURE,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",Typo in password
+2026-11-20 09:05:38,10.10.4.24,emma.brown,SUCCESS,"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",

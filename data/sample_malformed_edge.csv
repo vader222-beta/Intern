@@ -1,0 +1,15 @@
+timestamp,source_ip,username,status,user_agent,failure_reason
+2026-11-20 09:00:00,192.0.2.10,alex.turner,SUCCESS,Mozilla/5.0,
+2026-11-20 09:00:15,192.0.2.10,alex.turner,SUCCESS,Mozilla/5.0,
+2026-11-20 09:00:15,192.0.2.10,alex.turner,SUCCESS,Mozilla/5.0,
+CORRUPT_TIMESTAMP_FORMAT,192.0.2.12,emily.watson,FAILURE,Mozilla/5.0,bad date
+2026-11-20 09:05:00,INVALID_IP_ADDRESS_999,marcus.chen,FAILURE,Mozilla/5.0,bad ip
+2026-11-20 09:06:00,192.0.2.15,,FAILURE,Mozilla/5.0,missing user
+2026-11-20 09:07:00,192.0.2.16,sophia.rodriguez,UNKNOWN_STATUS,Mozilla/5.0,invalid status
+SHORT_ROW_MISSING_COLUMNS
+2026-11-20 09:10:00,198.51.100.45,admin_portal,FAILURE,curl/7.88,wordlist 1
+2026-11-20 09:10:02,198.51.100.45,admin_portal,FAILURE,curl/7.88,wordlist 2
+2026-11-20 09:10:04,198.51.100.45,admin_portal,FAILURE,curl/7.88,wordlist 3
+2026-11-20 09:10:06,198.51.100.45,admin_portal,FAILURE,curl/7.88,wordlist 4
+2026-11-20 09:10:08,198.51.100.45,admin_portal,FAILURE,curl/7.88,wordlist 5
+2026-11-20 09:10:10,198.51.100.45,admin_portal,FAILURE,curl/7.88,wordlist 6

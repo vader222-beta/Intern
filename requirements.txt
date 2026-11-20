@@ -1,0 +1,5 @@
+# Cybersecurity Defensive Analysis Lab - Dependencies
+# Note: The application is engineered with standard library resilience and zero external runtime dependencies.
+# The following packages provide optional enhanced CLI tooling:
+
+pytest>=8.0.0
