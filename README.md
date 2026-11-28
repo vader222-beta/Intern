@@ -60,6 +60,17 @@ Defensive engineering controls with clear visual separation between:
 - **Rate Limiting & Generic Errors**: Leaky-bucket rate limiter enforcing maximum 5 attempts per 15 minutes (6th attempt returns HTTP 429 with `Retry-After: 900`). Identical `"Invalid username or password."` error messages for both non-existent users and incorrect passwords (zero username enumeration).
 - **Live Student Portal UI**: Full interactive web interface at `/portal` with built-in attack simulation and defensive verification tools.
 
+### 🔍 H. Task-3: Security Log Investigation & Threat Analysis
+- **Log Normalization Engine**: Ingests the official 12-event synthetic dataset, transforms heterogeneous timestamps to RFC 3339 UTC, classifies RFC 5737 documentation subnets (`TEST-NET-1`, `TEST-NET-2`, `TEST-NET-3`), and standardizes canonical action taxonomies.
+- **SIEM Detection Rules**: Formulates and correlates detection rules mapped to MITRE ATT&CK:
+  - `RULE-SPRAY-01`: Horizontal Password Spraying Detection (`T1110.003`)
+  - `RULE-BF-01`: Targeted Brute-Force Velocity Threshold (`T1110.001`)
+  - `RULE-ANOMALY-01`: Post-Spray Successful Authentication / Compromise Risk (`T1078`)
+  - `RULE-DEVICE-01`: Anomalous / Scripted User-Agent Profiling (`T1071.001`)
+- **Strict Evidence vs. Assumption Separation**: Chronological forensic reconstruction clearly isolating unalterable logged telemetry facts from analytical hypotheses and threat attribution.
+- **Actionable Containment & Logging Playbook**: Operational response protocols (`CONT-01`, `CONT-02`, `CONT-03`) and Elastic Common Schema (ECS) logging enhancements (`LOG-01`, `LOG-02`, `LOG-03`).
+- **One-Click Multi-Format Export**: Download complete Task-3 incident report as Markdown (`.md`) or printable executive HTML.
+
 ---
 
 ## 2. Security Boundaries & Strict Rules
@@ -96,12 +107,15 @@ intern/
 │   │   ├── mistake_classifier.py   # Heuristic classifier (User typos vs attacks)
 │   │   ├── timeline_builder.py     # Chronological forensic timeline builder
 │   │   ├── threat_model.py         # 6-step threat modelling generator
-│   │   └── report_generator.py     # NIST SP 800-61r2 report & export formatter
+│   │   ├── report_generator.py     # NIST SP 800-61r2 report & export formatter
+│   │   ├── auth_service.py         # Task-2 PBKDF2 hashing, rate limiter & session store
+│   │   └── task3_investigation.py  # Task-3 Normalization, detection rules & evidence mapping
 │   └── models/
 │       ├── __init__.py
 │       └── schemas.py              # Strongly-typed dataclass schemas
 ├── static/
-│   ├── index.html                  # Accessible SOC Dark Theme interface
+│   ├── index.html                  # Accessible SOC Dark Theme interface (Tabs 1-7)
+│   ├── portal.html                 # Student Portal web application (/portal)
 │   ├── css/
 │   │   └── dashboard.css           # High-contrast cybersecurity SOC stylesheet
 │   └── js/
@@ -113,14 +127,14 @@ intern/
 │   ├── sample_brute_force.csv      # Targeted brute-force attack dataset
 │   ├── sample_password_spray.csv   # Horizontal password-spray dataset
 │   ├── sample_user_mistakes.csv    # Benign user typos & recovery dataset
-│   └── sample_malformed_edge.csv   # Edge cases: malformed rows, missing fields, dupes
+│   ├── sample_malformed_edge.csv   # Edge cases: malformed rows, missing fields, dupes
+│   └── task3_synthetic_auth_log.csv# Official Task-3 12-event synthetic authentication log
 ├── tests/
 │   ├── __init__.py
-│   ├── test_all.py                 # Core unit test suite (12 tests)
-│   ├── test_api_server.py          # API server integration test suite (5 tests)
-│   ├── test_parser.py              # Parsing & edge cases test suite
-│   ├── test_analyzer.py            # Clustering & heuristic tests
-│   └── test_threat_model.py        # Threat model structure tests
+│   ├── test_all.py                 # Core unit test suite
+│   ├── test_api_server.py          # API server integration test suite
+│   ├── test_secure_auth.py         # Task-2 secure authentication unit tests
+│   └── test_task3_investigation.py # Task-3 normalization, rules & timeline tests
 ├── scripts/
 │   ├── generate_synthetic_data.py  # Script to generate realistic test datasets
 │   └── run_defensive_test.py       # Defensive verification test runner
@@ -128,7 +142,9 @@ intern/
 │   ├── ARCHITECTURE.md             # Complete system architecture documentation
 │   ├── SOC_ANALYST_GUIDE.md        # Feature walkthrough & investigation guide
 │   ├── THREAT_MODEL_STUDENT_PORTAL.md # Formal 6-section threat model document
-│   └── ACCESSIBILITY_EVALUATION.md # WCAG 2.1 AA accessibility audit evidence
+│   ├── ACCESSIBILITY_EVALUATION.md # WCAG 2.1 AA accessibility audit evidence
+│   ├── SECURE_AUTHENTICATION_LAB.md# Task-2 secure authentication implementation guide
+│   └── TASK3_SECURITY_LOG_INVESTIGATION.md # Task-3 security log investigation report
 ├── .env.example                    # Environment variable template without secrets
 ├── requirements.txt                # Optional Python dependencies
 ├── run.py                          # Single-command launcher
@@ -185,7 +201,25 @@ python -m unittest tests/test_api_server.py
 ```
 *Output:*
 ```text
-Ran 5 tests in 1.101s - OK
+Ran 6 tests in 1.101s - OK
+```
+
+### Running the Task-3 Security Log Investigation Tests
+```bash
+python -m unittest tests/test_task3_investigation.py
+```
+*Output:*
+```text
+Ran 11 tests in 0.008s - OK
+```
+
+### Running the Entire Test Suite
+```bash
+python -m unittest discover tests -p "test_*.py"
+```
+*Output:*
+```text
+Ran 36 tests in 7.961s - OK
 ```
 
 ### Running the Defensive Lab Verification Script

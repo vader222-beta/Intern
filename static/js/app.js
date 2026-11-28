@@ -19,6 +19,7 @@ document.addEventListener("DOMContentLoaded", () => {
     initReportExportHandlers();
     initPresetButtons();
     loadCurrentOrDefaultAnalysis();
+    initTask3Investigation();
 });
 
 // Navigation Tab Switching
@@ -403,5 +404,180 @@ function initReportExportHandlers() {
                 SOCComponents.showToast("Failed to export JSON report", "error");
             }
         });
+    }
+}
+
+// =========================================================================
+// TASK-3: SECURITY LOG INVESTIGATION MODULE
+// =========================================================================
+
+function escapeHtml(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+let task3DataCache = null;
+
+async function initTask3Investigation() {
+    try {
+        const res = await fetch("/api/task3/investigation");
+        if (!res.ok) throw new Error("Failed to load Task-3 investigation payload");
+        task3DataCache = await res.json();
+        renderTask3Investigation(task3DataCache);
+    } catch (err) {
+        console.error("Task-3 initialization error:", err);
+    }
+}
+
+function renderTask3Investigation(data) {
+    if (!data) return;
+
+    // Render Section 1: Normalization Table
+    const normTbody = document.getElementById("t3NormalizationTableBody");
+    if (normTbody && data.events) {
+        normTbody.innerHTML = data.events.map(e => {
+            const resClass = e.canonical_result === "SUCCESS" ? "badge-success" : (e.canonical_result === "BLOCKED" ? "badge-locked" : "badge-failure");
+            return `
+                <tr>
+                    <td><strong style="color: #38bdf8; font-family: monospace;">${escapeHtml(e.event_id)}</strong></td>
+                    <td>
+                        <div style="font-size: 0.85rem; color: #f1f5f9; font-family: monospace;">${escapeHtml(e.normalized_timestamp)}</div>
+                        <div style="font-size: 0.72rem; color: #64748b; font-family: monospace;">Raw: ${escapeHtml(e.raw_timestamp)}</div>
+                    </td>
+                    <td>
+                        <div style="font-family: monospace; font-size: 0.85rem; color: #38bdf8;">${escapeHtml(e.source_ip)}</div>
+                        <div style="font-size: 0.72rem; color: #94a3b8;">${escapeHtml(e.ip_classification)}</div>
+                    </td>
+                    <td><span class="user-pill" style="font-size: 0.8rem;">👤 ${escapeHtml(e.user_id)}</span></td>
+                    <td>
+                        <div style="font-size: 0.8rem; font-weight: 600; color: #cbd5e1;">${escapeHtml(e.canonical_action)}</div>
+                        <div style="font-size: 0.72rem; color: #64748b;">Raw: ${escapeHtml(e.raw_event)}</div>
+                    </td>
+                    <td>
+                        <span class="badge ${resClass}" style="font-size: 0.75rem;">${escapeHtml(e.canonical_result)}</span>
+                    </td>
+                    <td>
+                        <span style="font-size: 0.8rem; color: #cbd5e1;">${escapeHtml(e.device_category)}</span>
+                        <div style="font-size: 0.72rem; color: #64748b;">raw: ${escapeHtml(e.device)}</div>
+                    </td>
+                </tr>
+            `;
+        }).join("");
+    }
+
+    // Render Section 2: Detection Rules Cards
+    const rulesContainer = document.getElementById("t3DetectionRulesContainer");
+    if (rulesContainer && data.detection_rules) {
+        rulesContainer.innerHTML = data.detection_rules.map(r => {
+            const sevColor = r.severity === "CRITICAL" ? "#ef4444" : (r.severity === "HIGH" ? "#f97316" : "#fbbf24");
+            const sevBadge = r.severity === "CRITICAL" ? "badge-critical" : (r.severity === "HIGH" ? "badge-high" : "badge-medium");
+            return `
+                <div class="content-card" style="margin-bottom: 0; border-color: ${sevColor}44; background: #0b1220;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
+                        <div>
+                            <span class="badge ${sevBadge}" style="font-size: 0.75rem; margin-bottom: 4px;">${escapeHtml(r.severity)}</span>
+                            <h3 style="color: #f8fafc; font-size: 1.05rem; margin: 4px 0 2px 0;">${escapeHtml(r.rule_id)}: ${escapeHtml(r.name)}</h3>
+                            <div style="font-size: 0.78rem; color: #94a3b8; font-family: monospace;">MITRE ATT&CK: ${escapeHtml(r.mitre_id)}</div>
+                        </div>
+                        <span class="badge badge-info" style="font-size: 0.72rem; background: rgba(16,185,129,0.15); color: #34d399;">MATCHED IN LOG</span>
+                    </div>
+
+                    <p style="font-size: 0.84rem; color: #cbd5e1; margin-bottom: 10px; line-height: 1.4;">${escapeHtml(r.description)}</p>
+
+                    <div style="background: #060a12; border: 1px solid #1e293b; border-radius: 4px; padding: 8px 12px; margin-bottom: 10px;">
+                        <span style="display: block; font-size: 0.7rem; color: #64748b; text-transform: uppercase; font-weight: 700;">Detection Logic Condition:</span>
+                        <code style="font-size: 0.78rem; color: #a5f3fc; word-break: break-all;">${escapeHtml(r.logic_condition)}</code>
+                    </div>
+
+                    <div style="background: rgba(239, 68, 68, 0.08); border-left: 3px solid ${sevColor}; padding: 8px 12px; border-radius: 0 4px 4px 0; font-size: 0.8rem; color: #fed7aa; margin-bottom: 8px;">
+                        <strong style="color: ${sevColor};">Evidence Match:</strong> ${escapeHtml(r.evidence_match)}
+                    </div>
+
+                    <div style="font-size: 0.78rem; color: #94a3b8;">
+                        <strong style="color: #cbd5e1;">Defensive Action:</strong> ${escapeHtml(r.recommended_action)}
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    // Render Section 3: Chronological Forensic Timeline (Strict Separation of Evidence vs Assumption)
+    const timeTbody = document.getElementById("t3TimelineTableBody");
+    if (timeTbody && data.events) {
+        timeTbody.innerHTML = data.events.map(e => {
+            const resClass = e.canonical_result === "SUCCESS" ? "badge-success" : (e.canonical_result === "BLOCKED" ? "badge-locked" : "badge-failure");
+            const ruleBadges = (e.triggered_rules || []).map(r => `<span class="badge badge-info" style="font-size: 0.68rem; margin: 2px 2px 0 0; background: rgba(56,189,248,0.15); color: #38bdf8;">${escapeHtml(r)}</span>`).join("");
+            const isAnomaly = e.triggered_rules.includes("RULE-ANOMALY-01");
+            const rowBorder = isAnomaly ? "border-left: 4px solid #ef4444;" : "";
+
+            return `
+                <tr style="${rowBorder}">
+                    <td><strong style="color: #38bdf8; font-family: monospace; font-size: 0.82rem;">${escapeHtml(e.event_id)}</strong></td>
+                    <td style="font-family: monospace; font-size: 0.82rem; color: #f8fafc;">${escapeHtml(e.normalized_timestamp)}</td>
+                    <td>
+                        <div style="font-weight: 600; color: #e2e8f0; font-size: 0.82rem;">${escapeHtml(e.user_id)}</div>
+                        <div style="font-family: monospace; font-size: 0.75rem; color: #38bdf8;">${escapeHtml(e.source_ip)}</div>
+                        <div style="font-size: 0.7rem; color: #64748b;">${escapeHtml(e.device_category)}</div>
+                    </td>
+                    <td>
+                        <span class="badge ${resClass}" style="font-size: 0.72rem;">${escapeHtml(e.canonical_result)}</span>
+                        <div style="font-size: 0.7rem; color: #94a3b8; margin-top: 2px;">${escapeHtml(e.canonical_action)}</div>
+                    </td>
+                    <td>
+                        <div style="background: rgba(6, 182, 212, 0.08); border-left: 3px solid #06b6d4; padding: 8px 10px; border-radius: 0 4px 4px 0; font-size: 0.82rem; color: #cffafe; line-height: 1.4;">
+                            ${escapeHtml(e.evidence)}
+                        </div>
+                    </td>
+                    <td>
+                        <div style="background: rgba(245, 158, 11, 0.08); border-left: 3px solid #f59e0b; padding: 8px 10px; border-radius: 0 4px 4px 0; font-size: 0.82rem; color: #fef3c7; line-height: 1.4;">
+                            ${escapeHtml(e.assumption)}
+                        </div>
+                    </td>
+                    <td>
+                        <div>${ruleBadges}</div>
+                    </td>
+                </tr>
+            `;
+        }).join("");
+    }
+
+    // Render Section 4A: Containment Controls
+    const contContainer = document.getElementById("t3ContainmentContainer");
+    if (contContainer && data.recommendations && data.recommendations.containment_controls) {
+        contContainer.innerHTML = data.recommendations.containment_controls.map(c => `
+            <div style="background: #090e1a; border: 1px solid #1e293b; border-left: 4px solid #ef4444; border-radius: 4px; padding: 14px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                    <strong style="color: #f87171; font-size: 0.95rem;">${escapeHtml(c.id)}: ${escapeHtml(c.title)}</strong>
+                    <span class="badge badge-critical" style="font-size: 0.7rem;">${escapeHtml(c.priority)}</span>
+                </div>
+                <div style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 8px;"><strong>Target:</strong> <code style="color: #38bdf8;">${escapeHtml(c.target)}</code></div>
+                <p style="font-size: 0.84rem; color: #cbd5e1; line-height: 1.5; margin-bottom: 8px; white-space: pre-line;">${escapeHtml(c.action)}</p>
+                <div style="background: rgba(16, 185, 129, 0.08); padding: 8px 12px; border-radius: 4px; font-size: 0.78rem; color: #a7f3d0;">
+                    <strong>Defensive Verification:</strong> ${escapeHtml(c.verification)}
+                </div>
+            </div>
+        `).join("");
+    }
+
+    // Render Section 4B: Logging Controls
+    const logContainer = document.getElementById("t3LoggingContainer");
+    if (logContainer && data.recommendations && data.recommendations.improved_logging_controls) {
+        logContainer.innerHTML = data.recommendations.improved_logging_controls.map(l => `
+            <div style="background: #090e1a; border: 1px solid #1e293b; border-left: 4px solid #38bdf8; border-radius: 4px; padding: 14px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                    <strong style="color: #38bdf8; font-size: 0.95rem;">${escapeHtml(l.id)}: ${escapeHtml(l.title)}</strong>
+                    <span class="badge badge-info" style="font-size: 0.7rem;">${escapeHtml(l.priority)}</span>
+                </div>
+                <p style="font-size: 0.84rem; color: #cbd5e1; line-height: 1.5; margin-bottom: 8px;">${escapeHtml(l.action)}</p>
+                <div style="background: rgba(56, 189, 248, 0.08); padding: 8px 12px; border-radius: 4px; font-size: 0.78rem; color: #bae6fd;">
+                    <strong>Implementation Verification:</strong> ${escapeHtml(l.verification)}
+                </div>
+            </div>
+        `).join("");
     }
 }

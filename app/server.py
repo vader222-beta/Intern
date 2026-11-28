@@ -11,6 +11,10 @@ from app.config import state, DATA_DIR, STATIC_DIR
 from app.core.analyzer import analyze_authentication_dataset
 from app.core.report_generator import generate_incident_report, format_report_markdown, format_report_html
 from app.core.auth_service import auth_service
+from app.core.task3_investigation import (
+    normalize_task3_log, get_task3_detection_rules, get_task3_recommendations,
+    format_task3_markdown, format_task3_html
+)
 
 PRESET_FILES = {
     "full_synthetic": ("synthetic_auth_logs.csv", "Comprehensive SOC Dataset (400+ records, multiple attacks & user errors)"),
@@ -19,6 +23,7 @@ PRESET_FILES = {
     "user_mistakes": ("sample_user_mistakes.csv", "Benign User Typing Mistakes & Recovery Dataset"),
     "malformed_edge_cases": ("sample_malformed_edge.csv", "Edge Cases (Malformed rows, missing fields, duplicates)"),
     "live_portal_auth": ("live_portal_auth.csv", "Live Portal Telemetry (Real-time student portal logins & attacks)"),
+    "task3_investigation": ("task3_synthetic_auth_log.csv", "Task-3 Security Log Investigation Dataset (Spray, Brute-Force & Anomaly)"),
 }
 
 class DefensiveLabHTTPHandler(BaseHTTPRequestHandler):
@@ -131,6 +136,44 @@ class DefensiveLabHTTPHandler(BaseHTTPRequestHandler):
                 })
             else:
                 self.send_json({"authenticated": False, "user": None})
+            return
+
+        # Task-3 Security Log Investigation API
+        if path == "/api/task3/investigation":
+            events = normalize_task3_log()
+            rules = get_task3_detection_rules()
+            recs = get_task3_recommendations()
+            self.send_json({
+                "events": [e.to_dict() for e in events],
+                "detection_rules": rules,
+                "recommendations": recs,
+                "summary": {
+                    "total_events": len(events),
+                    "unique_users": len(set(e.user_id for e in events)),
+                    "unique_ips": len(set(e.source_ip for e in events)),
+                    "brute_force_targets": ["stu-117"],
+                    "spray_targets": ["stu-209", "stu-311", "stu-415", "stu-502"],
+                    "compromise_anomaly": "stu-311"
+                }
+            })
+            return
+
+        # Task-3 Report Markdown Export
+        if path == "/api/task3/export/markdown":
+            events = normalize_task3_log()
+            rules = get_task3_detection_rules()
+            recs = get_task3_recommendations()
+            md = format_task3_markdown(events, rules, recs)
+            self.send_text(md, filename="Task3_Security_Log_Investigation.md")
+            return
+
+        # Task-3 Report HTML Export
+        if path == "/api/task3/export/html":
+            events = normalize_task3_log()
+            rules = get_task3_detection_rules()
+            recs = get_task3_recommendations()
+            html = format_task3_html(events, rules, recs)
+            self.send_text(html, content_type="text/html; charset=utf-8")
             return
 
         # Presets list

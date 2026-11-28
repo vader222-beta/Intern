@@ -88,5 +88,29 @@ class TestAPIServer(unittest.TestCase):
             self.assertIn("<!DOCTYPE html>", html)
             self.assertIn("Authorization & Compliance Confirmation:", html)
 
+    def test_task3_investigation_endpoints(self):
+        # Task 3 JSON endpoint
+        with urllib.request.urlopen(f"http://127.0.0.1:{TEST_PORT}/api/task3/investigation") as response:
+            self.assertEqual(response.status, 200)
+            data = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(len(data["events"]), 12)
+            self.assertEqual(len(data["detection_rules"]), 4)
+            self.assertEqual(data["summary"]["total_events"], 12)
+            self.assertEqual(data["summary"]["compromise_anomaly"], "stu-311")
+
+        # Task 3 Markdown export
+        with urllib.request.urlopen(f"http://127.0.0.1:{TEST_PORT}/api/task3/export/markdown") as response:
+            self.assertEqual(response.status, 200)
+            md = response.read().decode("utf-8")
+            self.assertIn("# Task-3: Security Log Investigation Report", md)
+            self.assertIn("RULE-SPRAY-01", md)
+
+        # Task 3 HTML export
+        with urllib.request.urlopen(f"http://127.0.0.1:{TEST_PORT}/api/task3/export/html") as response:
+            self.assertEqual(response.status, 200)
+            html = response.read().decode("utf-8")
+            self.assertIn("<!DOCTYPE html>", html)
+            self.assertIn("Task-3: Security Log Investigation Report", html)
+
 if __name__ == "__main__":
     unittest.main()
