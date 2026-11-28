@@ -53,6 +53,13 @@ Defensive engineering controls with clear visual separation between:
 - Structured following **NIST SP 800-61 Rev. 2** guidelines: Scope, Methodology, Finding Title, Affected Component, Technical Evidence, Impact Assessment, Reproducible Defensive Verification, Remediation, and Retest Result.
 - **Multi-Format Export**: One-click download as **Markdown (`.md`)**, **JSON (`.json`)**, or open as a **Print-Ready HTML Executive Report**.
 
+### 🎓 G. Secure Authentication Lab (Task-2 Implementation)
+- **Safe Password Storage**: Server-side PBKDF2-HMAC-SHA256 hashing with 600,000 iterations and 32-byte cryptographically secure salts.
+- **Server-Side Input Validation**: Regex-enforced username, RFC 5322 email validation, and strict password complexity policy.
+- **Secure Session Management**: Cryptographically random 256-bit session tokens (`secrets.token_urlsafe(32)`), `HttpOnly; SameSite=Strict; Path=/; Max-Age=3600` cookie protection, 60-minute sliding expiration, and server-side invalidation upon logout.
+- **Rate Limiting & Generic Errors**: Leaky-bucket rate limiter enforcing maximum 5 attempts per 15 minutes (6th attempt returns HTTP 429 with `Retry-After: 900`). Identical `"Invalid username or password."` error messages for both non-existent users and incorrect passwords (zero username enumeration).
+- **Live Student Portal UI**: Full interactive web interface at `/portal` with built-in attack simulation and defensive verification tools.
+
 ---
 
 ## 2. Security Boundaries & Strict Rules

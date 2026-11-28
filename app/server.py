@@ -10,6 +10,7 @@ from typing import Dict, Any, Optional
 from app.config import state, DATA_DIR, STATIC_DIR
 from app.core.analyzer import analyze_authentication_dataset
 from app.core.report_generator import generate_incident_report, format_report_markdown, format_report_html
+from app.core.auth_service import auth_service
 
 PRESET_FILES = {
     "full_synthetic": ("synthetic_auth_logs.csv", "Comprehensive SOC Dataset (400+ records, multiple attacks & user errors)"),
@@ -17,6 +18,7 @@ PRESET_FILES = {
     "password_spray": ("sample_password_spray.csv", "Horizontal Password Spraying Dataset (Single IP sweeping student accounts)"),
     "user_mistakes": ("sample_user_mistakes.csv", "Benign User Typing Mistakes & Recovery Dataset"),
     "malformed_edge_cases": ("sample_malformed_edge.csv", "Edge Cases (Malformed rows, missing fields, duplicates)"),
+    "live_portal_auth": ("live_portal_auth.csv", "Live Portal Telemetry (Real-time student portal logins & attacks)"),
 }
 
 class DefensiveLabHTTPHandler(BaseHTTPRequestHandler):
@@ -33,11 +35,24 @@ class DefensiveLabHTTPHandler(BaseHTTPRequestHandler):
         self.send_response(204)
         self.end_headers()
 
-    def send_json(self, data: Any, status_code: int = 200):
+    def get_cookie(self, name: str) -> Optional[str]:
+        cookie_header = self.headers.get("Cookie", "")
+        if not cookie_header:
+            return None
+        cookies = [c.strip() for c in cookie_header.split(";")]
+        for c in cookies:
+            if c.startswith(f"{name}="):
+                return c.split(f"{name}=", 1)[1]
+        return None
+
+    def send_json(self, data: Any, status_code: int = 200, extra_headers: Optional[Dict[str, str]] = None):
         body = json.dumps(data, indent=2).encode("utf-8")
         self.send_response(status_code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        if extra_headers:
+            for k, v in extra_headers.items():
+                self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
@@ -84,6 +99,38 @@ class DefensiveLabHTTPHandler(BaseHTTPRequestHandler):
                 "mode": "Defensive SOC Operation (Localhost / VM Isolated)",
                 "active_dataset": state.last_uploaded_filename
             })
+            return
+
+        # Student Portal UI
+        if path == "/portal" or path == "/portal.html":
+            self.send_file(STATIC_DIR / "portal.html")
+            return
+
+        # Student Session Check API
+        if path == "/api/auth/session":
+            token = self.get_cookie("session_id")
+            if not token:
+                auth_header = self.headers.get("Authorization", "")
+                if auth_header.startswith("Bearer "):
+                    token = auth_header.split("Bearer ", 1)[1].strip()
+
+            session = auth_service.get_session(token) if token else None
+            if session:
+                self.send_json({
+                    "authenticated": True,
+                    "user": {
+                        "username": session["username"],
+                        "email": session["email"],
+                        "role": session["role"]
+                    },
+                    "session": {
+                        "created_at": session["created_at"],
+                        "expires_at": session["expires_at"],
+                        "ip": session.get("ip", "127.0.0.1")
+                    }
+                })
+            else:
+                self.send_json({"authenticated": False, "user": None})
             return
 
         # Presets list
@@ -203,6 +250,82 @@ class DefensiveLabHTTPHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+        client_ip = self.client_address[0]
+        user_agent = self.headers.get("User-Agent", "Unknown")
+
+        # Student Registration API
+        if path == "/api/auth/register":
+            content_length = int(self.headers.get("Content-Length", 0))
+            body_bytes = self.rfile.read(content_length) if content_length > 0 else b"{}"
+            try:
+                payload = json.loads(body_bytes.decode("utf-8"))
+            except Exception:
+                self.send_json({"error": "Invalid JSON payload", "success": False}, status_code=400)
+                return
+
+            username = payload.get("username", "")
+            email = payload.get("email", "")
+            password = payload.get("password", "")
+
+            success, msg, code = auth_service.register(username, email, password, client_ip, user_agent)
+            if success:
+                self.send_json({"message": msg, "success": True}, status_code=code)
+            else:
+                self.send_json({"error": msg, "success": False}, status_code=code)
+            return
+
+        # Student Login API
+        if path == "/api/auth/login":
+            content_length = int(self.headers.get("Content-Length", 0))
+            body_bytes = self.rfile.read(content_length) if content_length > 0 else b"{}"
+            try:
+                payload = json.loads(body_bytes.decode("utf-8"))
+            except Exception:
+                self.send_json({"error": "Invalid JSON payload", "success": False}, status_code=400)
+                return
+
+            username = payload.get("username", "")
+            password = payload.get("password", "")
+
+            success, msg, code, token, user = auth_service.login(username, password, client_ip, user_agent)
+            if success:
+                cookie_val = f"session_id={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=3600"
+                self.send_json(
+                    {"message": msg, "success": True, "user": user, "token": token},
+                    status_code=200,
+                    extra_headers={"Set-Cookie": cookie_val}
+                )
+            elif code == 429:
+                self.send_json(
+                    {"error": msg, "success": False},
+                    status_code=429,
+                    extra_headers={"Retry-After": "900"}
+                )
+            else:
+                self.send_json({"error": msg, "success": False}, status_code=code)
+            return
+
+        # Student Logout API
+        if path == "/api/auth/logout":
+            token = self.get_cookie("session_id")
+            if not token:
+                auth_header = self.headers.get("Authorization", "")
+                if auth_header.startswith("Bearer "):
+                    token = auth_header.split("Bearer ", 1)[1].strip()
+
+            if token:
+                auth_service.logout(token, client_ip)
+
+            clear_cookie = "session_id=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"
+            self.send_json({"message": "Logged out successfully", "success": True}, status_code=200, extra_headers={"Set-Cookie": clear_cookie})
+            return
+
+        # Reset Rate Limit API (Defensive Lab Testing Helper)
+        if path == "/api/auth/reset-rate-limit":
+            auth_service.ip_failures.clear()
+            auth_service.user_failures.clear()
+            self.send_json({"message": "Rate limits reset successfully", "success": True})
+            return
 
         # Load preset: /api/logs/load-preset/{id}
         if path.startswith("/api/logs/load-preset/"):
